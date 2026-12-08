@@ -1,0 +1,8 @@
+backend/.venv/
+frontend/node_modules/
+frontend/dist/
+frontend/*.tsbuildinfo
+workspace/*
+!workspace/.gitkeep
+__pycache__/
+*.py[cod]

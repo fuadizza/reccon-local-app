@@ -1,0 +1,9 @@
+import { useEffect, useState } from 'react'
+export default function TemplateManager({ config, onLoad }: { config: any; onLoad: (config: any) => void }) {
+  const [templates, setTemplates] = useState<any[]>([]); const [name, setName] = useState(''); const [error, setError] = useState('')
+  const refresh = () => fetch('/api/templates').then(r => r.json()).then(setTemplates).catch(() => setError('API belum tersedia.'))
+  useEffect(() => { refresh() }, [])
+  const save = async () => { if (!name.trim()) return setError('Isi nama template terlebih dahulu.'); const r = await fetch('/api/templates', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, config }) }); if (!r.ok) return setError('Template tidak dapat disimpan.'); setName(''); setError('Template tersimpan.'); refresh() }
+  const remove = async (templateName: string) => { await fetch(`/api/templates/${encodeURIComponent(templateName)}`, { method: 'DELETE' }); refresh() }
+  return <section className="panel template-panel"><div><span className="eyebrow">PENGATURAN TERSIMPAN</span><h2>Template konfigurasi</h2><p className="muted">Gunakan kembali pilihan kolom dan aturan JOIN.</p></div><div className="template-save"><input value={name} onChange={e => setName(e.target.value)} placeholder="Nama template"/><button className="button secondary" onClick={save}>Simpan konfigurasi</button></div>{error && <small className="muted">{error}</small>}<div className="template-list">{templates.map(t => <div className="template-item" key={t.name}><span>▤ &nbsp;{t.name}</span><button className="text-button" onClick={() => onLoad(t.config)}>Muat</button><button className="text-button danger" onClick={() => remove(t.name)}>Hapus</button></div>)}{!templates.length && <small className="muted">Belum ada template.</small>}</div></section>
+}
