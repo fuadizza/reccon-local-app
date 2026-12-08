@@ -25,24 +25,28 @@ def _literal(value: str | Path) -> str:
 def _key(expr: str, mode: str) -> str:
     if mode == "numeric":
         return f"TRY_CAST({expr} AS DECIMAL(18,2))"
-    return f"TRIM(UPPER(CAST({expr} AS VARCHAR)))"
+    value = f"TRIM(UPPER(CAST({expr} AS VARCHAR)))"
+    return f"""CASE WHEN LEFT({value}, 1) = '"' AND RIGHT({value}, 1) = '"' THEN TRIM(SUBSTRING({value}, 2, LENGTH({value}) - 2)) ELSE {value} END"""
 
 
 def reconcile(internal_path: str, external_path: str, output_dir: str | Path,
-              internal_cols: list[str], external_cols: list[str], joins: list[dict[str, str]], workspace: Path) -> dict[str, Any]:
+              internal_cols: list[str], external_cols: list[str], joins: list[dict[str, str]],
+              workspace: Path, join_operator: str = "AND") -> dict[str, Any]:
     if not joins:
         raise ValueError("Tambahkan setidaknya satu pasangan kolom JOIN")
+    if join_operator not in {"AND", "OR"}:
+        raise ValueError("Logika JOIN harus AND atau OR")
     out = Path(output_dir); out.mkdir(parents=True, exist_ok=True)
     con = connect(workspace)
     try:
-        con.execute("CREATE VIEW i AS SELECT * FROM read_parquet(?)", [internal_path])
-        con.execute("CREATE VIEW e AS SELECT * FROM read_parquet(?)", [external_path])
+        con.execute(f"CREATE VIEW i AS SELECT * FROM read_parquet({_literal(internal_path)})")
+        con.execute(f"CREATE VIEW e AS SELECT * FROM read_parquet({_literal(external_path)})")
         conds = []
         for rule in joins:
             left, right = _ident(rule["internal"]), _ident(rule["external"])
             mode = rule.get("mode", "exact")
             conds.append(f"{_key('i.' + left, mode)} = {_key('e.' + right, mode)}")
-        condition = " AND ".join(conds)
+        condition = f" {join_operator} ".join(conds)
         iout = [f"i.{_ident(c)} AS {_ident('Internal_' + c)}" for c in internal_cols]
         eout = [f"e.{_ident(c)} AS {_ident('External_' + c)}" for c in external_cols]
         selection = ", ".join(iout + eout) or "1 AS _empty"
@@ -70,7 +74,7 @@ def preview(parquet_path: str | Path, page: int, limit: int, search: str = "") -
     path = str(Path(parquet_path).resolve())
     con = duckdb.connect()
     try:
-        con.execute("CREATE VIEW data AS SELECT * FROM read_parquet(?)", [path])
+        con.execute(f"CREATE VIEW data AS SELECT * FROM read_parquet({_literal(path)})")
         columns = [r[0] for r in con.execute("DESCRIBE data").fetchall()]
         where = ""
         params: list[Any] = []

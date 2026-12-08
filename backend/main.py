@@ -41,7 +41,8 @@ def _run_job(job_id: str, config: dict[str, Any], internal_file: Path, external_
         i_info = convert_to_parquet(internal_file, in_parquet, config["internal_columns"], config.get("internal_delimiter", "auto"))
         e_info = convert_to_parquet(external_file, ex_parquet, config["external_columns"], config.get("external_delimiter", "auto"))
         stats = reconcile(str(in_parquet), str(ex_parquet), job_dir,
-                          config["internal_columns"], config["external_columns"], config["joins"], TEMP / job_id)
+                          config["internal_columns"], config["external_columns"], config["joins"], TEMP / job_id,
+                          config.get("join_operator", "AND"))
         stats["total_internal"] = i_info["rows"]; stats["total_external"] = e_info["rows"]
         stats["match_rate"] = round(stats["total_matched"] / stats["total_internal"] * 100, 2) if stats["total_internal"] else 0
         update_job(job_id, "completed", stats=stats, output_path=str(job_dir))
@@ -78,6 +79,9 @@ async def start_job(background: BackgroundTasks, internal_file: UploadFile = Fil
     except json.JSONDecodeError as exc: raise HTTPException(400, f"Konfigurasi JSON tidak valid: {exc}")
     for field in ("internal_columns", "external_columns", "joins"):
         if not isinstance(settings.get(field), list): raise HTTPException(400, f"Konfigurasi {field} wajib berupa daftar")
+    join_operator = settings.get("join_operator", "AND")
+    if not isinstance(join_operator, str) or join_operator not in {"AND", "OR"}: raise HTTPException(400, "Logika JOIN harus AND atau OR")
+    settings["join_operator"] = join_operator
     for rule in settings["joins"]:
         if not all(rule.get(k) for k in ("internal", "external")): raise HTTPException(400, "Pasangan JOIN tidak lengkap")
     job_id = uuid.uuid4().hex

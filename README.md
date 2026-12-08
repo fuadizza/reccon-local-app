@@ -2,6 +2,8 @@
 
 A local-first financial reconciliation app. Files stay on the PC; FastAPI serves the built React interface and performs ingestion and reconciliation locally.
 
+Multiple JOIN pairs can be combined with AND (all pairs must match) or OR (any pair may match). Existing configurations default to AND.
+
 ## Run on Windows
 
 1. Install Python 3.11+ and Node.js 20+ (the first run needs package downloads).

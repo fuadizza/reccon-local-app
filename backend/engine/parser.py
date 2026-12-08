@@ -42,9 +42,12 @@ def convert_to_parquet(source: str | Path, target: str | Path, selected_cols: li
             raise ValueError(f"Kolom tidak ditemukan: {', '.join(missing)}")
         lazy.select(selected_cols).sink_parquet(target, compression="zstd")
     elif suffix in {".xlsx", ".xls", "xlsx", "xls"}:
-        frame = pl.read_excel(source, engine="calamine", sheet_id=1, infer_schema_length=10000, columns=selected_cols)
+        frame = pl.read_excel(source, engine="calamine", sheet_id=1, infer_schema_length=10000)
         frame.columns = sanitize_headers(frame.columns)
-        frame.write_parquet(target, compression="zstd")
+        missing = [column for column in selected_cols if column not in frame.columns]
+        if missing:
+            raise ValueError(f"Kolom tidak ditemukan: {', '.join(missing)}")
+        frame.select(selected_cols).write_parquet(target, compression="zstd")
     else:
         raise ValueError("Format berkas harus CSV, TXT, XLS, atau XLSX")
     return {"path": str(target), "columns": selected_cols, "rows": pl.scan_parquet(target).select(pl.len()).collect().item()}
